@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+<meta charset="UTF-8">
+<title>Epstein House</title>
+<style>
+  body { margin:0; background:#000; color:white; text-align:center; font-family:Arial }
+  canvas { display:block; margin:auto; background:#111; border:3px solid #555 }
+  .menu img { width:80px; cursor:pointer; margin:10px; border:3px solid white }
+  #gameOver { position:fixed; inset:0; display:none; background:rgba(0,0,0,0.9);
+    color:red; font-size:60px; align-items:center; justify-content:center; z-index:99; display:flex; }
+</style>
+</head>
+<body>
+
+<h2>اختر الشخصية</h2>
+<div class="menu" id="players">
+  <img src="player1.png">
+  <img src="player2.png">
+  <img src="player3.png">
+</div>
+
+<h2>اختر هذا li ra7 y7wik</h2>
+<div class="menu" id="zombies">
+  <img src="zombie1.png">
+  <img src="zombie2.png">
+  <img src="zombie3.png">
+</div>
+
+<canvas id="game" width="1200" height="800"></canvas>
+
+<div id="gameOver">شدّك دريس</div>
+
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+let playerImg = new Image();
+let zombieImg = new Image();
+let dieSound;
+const gameOverSound = new Audio("gameover.mp3");
+
+let player = { x:600, y:400, w:60, h:60, hearts:3 };
+let zombies = [];
+let bullets = [];
+let gameRunning = false;
+
+// اختيار اللاعب
+document.querySelectorAll("#players img").forEach(img=>{
+  img.onclick = ()=> { playerImg.src = img.src; };
+});
+
+// اختيار الزومبي
+document.querySelectorAll("#zombies img").forEach((img,i)=>{
+  img.onclick = ()=>{
+    zombieImg.src = img.src;
+    dieSound = new Audio(`die${i+1}.mp3`);
+    startGame();
+  };
+});
+
+function startGame(){
+  gameRunning = true;
+  zombies=[];
+  bullets=[];
+  player.hearts=3;
+  document.getElementById("gameOver").style.display="none";
+  setInterval(spawnZombie,1000);
+  requestAnimationFrame(loop);
+}
+
+// توليد الزومبي
+function spawnZombie(){
+  if(!gameRunning) return;
+  const side = Math.floor(Math.random()*4);
+  let x,y;
+  if(side===0){ x=-80; y=Math.random()*canvas.height; }
+  if(side===1){ x=canvas.width+80; y=Math.random()*canvas.height; }
+  if(side===2){ x=Math.random()*canvas.width; y=-80; }
+  if(side===3){ x=Math.random()*canvas.width; y=canvas.height+80; }
+  zombies.push({x,y,w:60,h:60});
+}
+
+// إطلاق الرصاصة على أي زومبي تضغط عليه
+canvas.addEventListener("click", e=>{
+  const rect = canvas.getBoundingClientRect();
+  const mx = e.clientX - rect.left;
+  const my = e.clientY - rect.top;
+
+  zombies.forEach((z,i)=>{
+    // إذا ضغطت على الزومبي (حتى لو بعيد)
+    if(mx>z.x && mx<z.x+z.w && my>z.y && my<z.y+z.h){
+      bullets.push({
+        x:player.x+player.w/2,
+        y:player.y+player.h/2,
+        tx:z.x+z.w/2,
+        ty:z.y+z.h/2,
+        zi:i
+      });
+    }
+  });
+});
+
+function loop(){
+  if(!gameRunning) return;
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+
+  // اللاعب
+  ctx.drawImage(playerImg, player.x, player.y, player.w, player.h);
+
+  // القلوب
+  ctx.font="28px Arial"; ctx.fillStyle="red";
+  ctx.fillText("❤️".repeat(player.hearts), canvas.width/2-50, 40);
+
+  // الزومبي
+  zombies.forEach((z,i)=>{
+    const angle = Math.atan2(player.y-z.y, player.x-z.x);
+    z.x += Math.cos(angle)*2;
+    z.y += Math.sin(angle)*2;
+    ctx.drawImage(zombieImg, z.x, z.y, z.w, z.h);
+
+    // لمس اللاعب
+    if(Math.hypot(z.x-player.x, z.y-player.y)<45){
+      player.hearts--;
+      zombies.splice(i,1);
+      if(player.hearts<=0) endGame();
+    }
+  });
+
+  // الرصاص
+  bullets.forEach((b,i)=>{
+    const angle = Math.atan2(b.ty-b.y, b.tx-b.x);
+    b.x += Math.cos(angle)*10;
+    b.y += Math.sin(angle)*10;
+    ctx.fillStyle="yellow"; ctx.fillRect(b.x,b.y,6,6);
+
+    const z = zombies[b.zi];
+    if(z && b.x>z.x && b.x<z.x+z.w && b.y>z.y && b.y<z.y+z.h){
+      zombies.splice(b.zi,1);
+      bullets.splice(i,1);
+      dieSound.play();
+    }
+  });
+
+  requestAnimationFrame(loop);
+}
+
+function endGame(){
+  gameRunning=false;
+  document.getElementById("gameOver").style.display="flex";
+  gameOverSound.play();
+}
+</script>
+</body>
+</html>
